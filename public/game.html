@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>آغاز بازی | Chess Online</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .game-panel {
+      width: min(480px, 100%);
+      padding: 28px;
+      background: #151923;
+      border: 1px solid #393442;
+      border-radius: 18px;
+      margin-top: 25px;
+      text-align: right;
+    }
+
+    .game-panel label {
+      display: block;
+      color: #e8bd59;
+      margin: 20px 0 9px;
+    }
+
+    .game-panel input,
+    .game-panel select {
+      width: 100%;
+      padding: 14px;
+      border-radius: 9px;
+      border: 1px solid #393e4c;
+      background: #202531;
+      color: white;
+      outline: none;
+    }
+
+    .game-panel input:focus,
+    .game-panel select:focus {
+      border-color: #e8bd59;
+    }
+
+    .game-panel button {
+      width: 100%;
+      margin-top: 25px;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    #message {
+      margin-top: 18px;
+      color: #e8bd59;
+      text-align: center;
+      line-height: 2;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="logo">♛ CHESS ONLINE</div>
+    <nav>
+      <a href="/">خانه</a>
+      <a href="/profile.html">پروفایل</a>
+    </nav>
+  </header>
+
+  <main class="hero">
+    <div class="chess-icon">♞</div>
+    <p class="eyebrow">رقابت را شروع کن</p>
+    <h1>آغاز <span>بازی</span></h1>
+
+    <section class="game-panel">
+      <form id="gameForm">
+
+        <label for="opponentId">آیدی حریف</label>
+        <input
+          id="opponentId"
+          type="text"
+          placeholder="آیدی حریف را وارد کن"
+          required
+        >
+
+        <label for="color">انتخاب رنگ مهره</label>
+        <select id="color">
+          <option value="white">سفید</option>
+          <option value="black">سیاه</option>
+          <option value="random">تصادفی</option>
+        </select>
+
+        <label for="time">زمان بازی</label>
+        <select id="time">
+          <option value="1">۱ دقیقه</option>
+          <option value="3">۳ دقیقه</option>
+          <option value="5" selected>۵ دقیقه</option>
+          <option value="10">۱۰ دقیقه</option>
+          <option value="15">۱۵ دقیقه</option>
+          <option value="30">۳۰ دقیقه</option>
+        </select>
+
+        <button class="btn primary" type="submit">
+          ارسال درخواست بازی
+        </button>
+
+        <p id="message"></p>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const token = localStorage.getItem("chessToken");
+    const form = document.getElementById("gameForm");
+    const message = document.getElementById("message");
+
+    if (!token) {
+      window.location.href = "/login.html";
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      message.textContent = "در حال ارسال درخواست...";
+
+      try {
+        const response = await fetch("/api/game/challenge", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token
+          },
+          body: JSON.stringify({
+            opponentId: document.getElementById("opponentId").value.trim(),
+            color: document.getElementById("color").value,
+            time: Number(document.getElementById("time").value)
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "ارسال درخواست ناموفق بود");
+        }
+
+        message.textContent =
+          "درخواست بازی ارسال شد. منتظر قبول حریف بمان.";
+
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+  </script>
+
+</body>
+</html>
