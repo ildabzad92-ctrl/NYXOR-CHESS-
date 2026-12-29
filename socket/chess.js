@@ -1,5 +1,6 @@
 
 const { Chess } = require("chess.js");
+const jwt = require("jsonwebtoken");
 
 function setupChess(io, app) {
   const readJSON = app.locals.readJSON;
@@ -8,7 +9,7 @@ function setupChess(io, app) {
   const clocks = new Map();
 
   function getGames() {
-    return readJSON("games.json");
+    return readJSON("games.json") || [];
   }
 
   function saveGames(games) {
@@ -16,85 +17,117 @@ function setupChess(io, app) {
   }
 
   function findGame(id) {
-    return getGames().find(g => g.id === id);
+    return getGames().find(game => game.id === id);
   }
 
   function getPlayerColor(game, userId) {
-    if (game.whiteId === userId) return "white";
-    if (game.blackId === userId) return "black";
+    if (String(game.whiteId) === String(userId)) return "white";
+    if (String(game.blackId) === String(userId)) return "black";
     return null;
   }
 
+  function stopClock(gameId) {
+    const timer = clocks.get(gameId);
+
+    if (timer) {
+      clearInterval(timer);
+      clocks.delete(gameId);
+    }
+  }
+
+  function saveGame(game) {
+    const games = getGames();
+    const index = games.findIndex(item => item.id === game.id);
+
+    if (index === -1) return false;
+
+    games[index] = game;
+    saveGames(games);
+    return true;
+  }
+
   function finishGame(game, result, reason) {
-    if (game.status !== "active") return;
+    if (!game || game.status !== "active") return;
 
     game.status = "finished";
     game.result = result;
     game.reason = reason;
     game.finishedAt = new Date().toISOString();
 
-    const games = getGames();
-    const index = games.findIndex(g => g.id === game.id);
-
-    if (index !== -1) {
-      games[index] = game;
-      saveGames(games);
-    }
+    saveGame(game);
 
     io.to(`game:${game.id}`).emit("game:finished", {
       result,
-      reason
+      reason,
+      remaining: game.remaining
     });
 
-    const timer = clocks.get(game.id);
-
-    if (timer) clearInterval(timer);
-
-    clocks.delete(game.id);
+    stopClock(game.id);
   }
 
   function startClock(game) {
     if (clocks.has(game.id)) return;
 
-    clocks.set(game.id, setInterval(() => {
-      const games = getGames();
-      const current = games.find(g => g.id === game.id);
+    if (!game.remaining) {
+      const initialTime = Number(game.time || 5) * 60;
+
+      game.remaining = {
+        white: initialTime,
+        black: initialTime
+      };
+
+      saveGame(game);
+    }
+
+    let lastUpdate = Date.now();
+
+    const timer = setInterval(() => {
+      const current = findGame(game.id);
 
       if (!current || current.status !== "active") {
-        clearInterval(clocks.get(game.id));
-        clocks.delete(game.id);
+        stopClock(game.id);
         return;
       }
 
+      if (!current.remaining) {
+        current.remaining = {
+          white: Number(current.time || 5) * 60,
+          black: Number(current.time || 5) * 60
+        };
+      }
+
+      const now = Date.now();
+      const elapsed = Math.max(1, Math.floor((now - lastUpdate) / 1000));
+      lastUpdate = now;
+
       const color = current.turn;
 
-      current.remaining[color]--;
+      current.remaining[color] = Math.max(
+        0,
+        Number(current.remaining[color] || 0) - elapsed
+      );
 
       if (current.remaining[color] <= 0) {
-        current.remaining[color] = 0;
-
         const winner = color === "white" ? "black" : "white";
-
-        const index = games.findIndex(g => g.id === game.id);
-        games[index] = current;
-        saveGames(games);
 
         finishGame(current, winner, "timeout");
         return;
       }
 
-      const index = games.findIndex(g => g.id === game.id);
-      games[index] = current;
-      saveGames(games);
+      saveGame(current);
 
-      io.to(`game:${game.id}`).emit("clock:update", {
+      io.to(`game:${current.id}`).emit("clock:update", {
         remaining: current.remaining,
         turn: current.turn
       });
-    }, 1000));
+    }, 1000);
+
+    clocks.set(game.id, timer);
   }
 
   io.on("connection", socket => {
+
+    // شناسایی بازیکن و ورود به اتاق شخصی
     socket.on("player:online", userId => {
       if (typeof userId !== "string") return;
 
@@ -102,57 +135,100 @@ function setupChess(io, app) {
       if (!token) return;
 
       try {
-        const jwt = require("jsonwebtoken");
-        const payload = jwt.verify(
-          token,
-          process.env.JWT_SECRET
-        );
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+        const authenticatedId = String(payload.id || payload.userId || "");
 
-        if (payload.id !== userId) return;
+        if (!authenticatedId || authenticatedId !== userId) {
+          return;
+        }
 
-        socket.join(`user:${userId}`);
-        socket.data.userId = userId;
-      } catch {
-        return;
+        socket.data.userId = authenticatedId;
+        socket.join(`user:${authenticatedId}`);
+
+        socket.emit("player:ready", {
+          userId: authenticatedId
+        });
+
+      } catch (error) {
+        socket.emit("game:error", "احراز هویت ناموفق بود.");
       }
     });
 
-    socket.on("game:join", ({ gameId }) => {
+    // ورود بازیکن به اتاق مسابقه
+    socket.on("game:join", data => {
       const userId = socket.data.userId;
+      const gameId = data?.gameId;
+
       if (!userId || typeof gameId !== "string") return;
 
       const game = findGame(gameId);
-      if (!game || game.status !== "active") return;
 
-      if (!getPlayerColor(game, userId)) return;
+      if (!game || game.status !== "active") {
+        socket.emit("game:error", "بازی پیدا نشد یا تمام شده است.");
+        return;
+      }
+
+      const color = getPlayerColor(game, userId);
+
+      if (!color) {
+        socket.emit("game:error", "اجازه ورود به این بازی را نداری.");
+        return;
+      }
 
       socket.join(`game:${gameId}`);
 
       socket.emit("game:state", {
+        gameId: game.id,
         fen: game.fen,
         turn: game.turn,
         remaining: game.remaining,
         whiteId: game.whiteId,
-        blackId: game.blackId
+        blackId: game.blackId,
+        yourColor: color,
+        status: game.status
       });
 
       startClock(game);
     });
 
-    socket.on("game:move", ({ gameId, from, to, promotion }) => {
+    // دریافت و بررسی حرکت
+    socket.on("game:move", data => {
       const userId = socket.data.userId;
+
       if (!userId) return;
 
+      const gameId = data?.gameId;
+      const from = data?.from;
+      const to = data?.to;
+      const promotion = data?.promotion || "q";
+
+      if (
+        typeof gameId !== "string" ||
+        typeof from !== "string" ||
+        typeof to !== "string"
+      ) {
+        socket.emit("game:error", "اطلاعات حرکت معتبر نیست.");
+        return;
+      }
+
       const games = getGames();
-      const game = games.find(g =>
-        g.id === gameId && g.status === "active"
+      const game = games.find(item =>
+        item.id === gameId && item.status === "active"
       );
 
-      if (!game) return;
+      if (!game) {
+        socket.emit("game:error", "بازی فعال پیدا نشد.");
+        return;
+      }
 
       const color = getPlayerColor(game, userId);
 
-      if (!color || color !== game.turn) {
+      if (!color) {
+        socket.emit("game:error", "تو بازیکن این مسابقه نیستی.");
+        return;
+      }
+
+      if (color !== game.turn) {
         socket.emit("game:error", "نوبت تو نیست.");
         return;
       }
@@ -163,39 +239,54 @@ function setupChess(io, app) {
         const move = chess.move({
           from,
           to,
-          promotion: promotion || "q"
+          promotion
         });
 
-        if (!move) return;
+        if (!move) {
+          socket.emit("game:error", "حرکت نامعتبر است.");
+          return;
+        }
 
         game.fen = chess.fen();
         game.turn = chess.turn() === "w" ? "white" : "black";
 
         game.moves = game.moves || [];
-        game.moves.push(move.san);
 
+        game.moves.push({
+          san: move.san,
+          from: move.from,
+          to: move.to,
+          color: move.color,
+          timestamp: Date.now()
+        });
+
+        // پایان بازی با مات
         if (chess.isCheckmate()) {
           finishGame(game, color, "checkmate");
           return;
         }
 
+        // پایان بازی با مساوی
         if (chess.isDraw()) {
           finishGame(game, "draw", "draw");
           return;
         }
 
-        const index = games.findIndex(g => g.id === game.id);
-        games[index] = game;
-        saveGames(games);
+        // ذخیره وضعیت جدید
+        saveGames(game);
 
+        // ارسال حرکت به هر دو بازیکن
         io.to(`game:${gameId}`).emit("game:moved", {
           fen: game.fen,
           move: move.san,
+          from: move.from,
+          to: move.to,
           turn: game.turn,
-          remaining: game.remaining
+          remaining: game.remaining,
+          check: chess.isCheck()
         });
 
-      } catch {
+      } catch (error) {
         socket.emit("game:error", "حرکت نامعتبر است.");
       }
     });
