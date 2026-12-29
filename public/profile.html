@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>پروفایل | Chess Online</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .profile-card {
+      width: min(500px, 100%);
+      background: #151923;
+      border: 1px solid #393442;
+      border-radius: 18px;
+      padding: 30px;
+      margin-top: 30px;
+    }
+
+    .avatar {
+      font-size: 65px;
+      color: #e8bd59;
+      margin-bottom: 15px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 25px 0;
+    }
+
+    .stat {
+      background: #202531;
+      padding: 18px 8px;
+      border-radius: 12px;
+    }
+
+    .stat strong {
+      display: block;
+      color: #e8bd59;
+      font-size: 25px;
+      margin-bottom: 8px;
+    }
+
+    .stat span {
+      color: #aaa;
+      font-size: 13px;
+    }
+
+    .auth-form {
+      width: min(400px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .auth-form input {
+      width: 100%;
+      padding: 15px;
+      border-radius: 9px;
+      border: 1px solid #393e4c;
+      background: #151923;
+      color: white;
+      outline: none;
+    }
+
+    .auth-form input:focus {
+      border-color: #e8bd59;
+    }
+
+    #message {
+      color: #e8bd59;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="logo">♛ CHESS ONLINE</div>
+    <nav>
+      <a href="/">خانه</a>
+      <a href="/game.html">بازی</a>
+      <a href="#" id="logout">خروج</a>
+    </nav>
+  </header>
+
+  <main class="hero">
+    <div class="chess-icon">♚</div>
+    <p class="eyebrow">پروفایل بازیکن</p>
+    <h1>حساب <span>کاربری</span></h1>
+
+    <section class="profile-card">
+      <div class="avatar">♟</div>
+      <h2 id="playerName">در حال بارگذاری...</h2>
+      <p id="playerId" class="description"></p>
+
+      <div class="stats">
+        <div class="stat">
+          <strong id="rating">---</strong>
+          <span>ریتینگ</span>
+        </div>
+        <div class="stat">
+          <strong id="games">---</strong>
+          <span>تعداد بازی‌ها</span>
+        </div>
+        <div class="stat">
+          <strong id="wins">---</strong>
+          <span>بردها</span>
+        </div>
+        <div class="stat">
+          <strong id="losses">---</strong>
+          <span>باخت‌ها</span>
+        </div>
+        <div class="stat">
+          <strong id="draws">---</strong>
+          <span>مساوی‌ها</span>
+        </div>
+      </div>
+
+      <p id="message"></p>
+      <a href="/game.html" class="btn primary">آغاز بازی</a>
+    </section>
+  </main>
+
+  <script>
+    const token = localStorage.getItem("chessToken");
+    const message = document.getElementById("message");
+
+    async function loadProfile() {
+      if (!token) {
+        window.location.href = "/login.html";
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/profile", {
+          headers: {
+            Authorization: "Bearer " + token
+          }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "خطا در دریافت پروفایل");
+        }
+
+        const player = data.user || data;
+
+        document.getElementById("playerName").textContent =
+          player.name || "بازیکن";
+
+        document.getElementById("playerId").textContent =
+          "آیدی: " + (player.id || player.userId || "");
+
+        document.getElementById("rating").textContent =
+          player.rating ?? 1000;
+
+        document.getElementById("games").textContent =
+          player.games ?? 0;
+
+        document.getElementById("wins").textContent =
+          player.wins ?? 0;
+
+        document.getElementById("losses").textContent =
+          player.losses ?? 0;
+
+        document.getElementById("draws").textContent =
+          player.draws ?? 0;
+
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    }
+
+    document.getElementById("logout").addEventListener("click", () => {
+      localStorage.removeItem("chessToken");
+      window.location.href = "/login.html";
+    });
+
+    loadProfile();
+  </script>
+
+</body>
+</html>
