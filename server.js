@@ -5,6 +5,11 @@ const path = require("path");
 const fs = require("fs");
 const { Server } = require("socket.io");
 
+const setupChess = require("./socket/chess");
+const authRoutes = require("./routes/auth");
+const profileRoutes = require("./routes/profile");
+const gameRoutes = require("./routes/game");
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
@@ -53,6 +58,10 @@ app.locals.readJSON = readJSON;
 app.locals.writeJSON = writeJSON;
 app.locals.dataDir = DATA_DIR;
 
+app.use("/api/auth", authRoutes.router);
+app.use("/api/profile", profileRoutes);
+app.use("/api/game", gameRoutes);
+
 app.get("/api/status", (req, res) => {
   res.json({
     name: "Chess Online",
@@ -65,13 +74,7 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-io.on("connection", (socket) => {
-  console.log("Player connected:", socket.id);
-
-  socket.on("disconnect", () => {
-    console.log("Player disconnected:", socket.id);
-  });
-});
+setupChess(io, app);
 
 app.use((req, res) => {
   res.status(404).json({
