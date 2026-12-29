@@ -1,0 +1,167 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  font-family: Tahoma, Arial, sans-serif;
+  background: #090b10;
+  color: #fff;
+}
+
+.navbar {
+  min-height: 75px;
+  padding: 18px 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #11141c;
+  border-bottom: 1px solid #292d38;
+}
+
+.logo {
+  color: #e8bd59;
+  font-size: 19px;
+  font-weight: bold;
+  direction: ltr;
+}
+
+nav {
+  display: flex;
+  gap: 22px;
+}
+
+nav a {
+  color: #ddd;
+  text-decoration: none;
+  font-size: 13px;
+}
+
+nav a:hover {
+  color: #e8bd59;
+}
+
+.hero {
+  min-height: calc(100vh - 130px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 55px 20px;
+  background:
+    radial-gradient(ellipse at center, #20202b 0%, #090b10 65%);
+}
+
+.chess-icon {
+  font-size: 85px;
+  color: #e8bd59;
+  margin-bottom: 15px;
+  text-shadow: 0 0 35px #e8bd5960;
+}
+
+.eyebrow {
+  color: #e8bd59;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+h1 {
+  font-size: clamp(38px, 7vw, 65px);
+  line-height: 1.5;
+}
+
+h1 span {
+  color: #e8bd59;
+}
+
+.description {
+  color: #aaa;
+  line-height: 2.2;
+  max-width: 500px;
+  margin: 20px 0 30px;
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn {
+  padding: 15px 35px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+.primary {
+  background: #e8bd59;
+  color: #111;
+}
+
+.secondary {
+  border: 1px solid #e8bd59;
+  color: #e8bd59;
+}
+
+.btn:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.1);
+}
+
+.features {
+  display: flex;
+  gap: 45px;
+  margin-top: 65px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #aaa;
+  font-size: 13px;
+}
+
+.feature strong {
+  color: #e8bd59;
+  font-size: 32px;
+}
+
+footer {
+  text-align: center;
+  padding: 22px;
+  background: #11141c;
+  color: #777;
+  font-size: 11px;
+  direction: ltr;
+}
+
+@media (max-width: 600px) {
+  .navbar {
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  nav {
+    gap: 15px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .features {
+    gap: 25px;
+  }
+
+  .btn {
+    padding: 13px 25px;
+  }
+}
