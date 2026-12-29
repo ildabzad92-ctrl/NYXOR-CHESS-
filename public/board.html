@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>صفحه شطرنج | Chess Online</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .board-container {
+      width: min(92vw, 520px);
+      margin: 25px auto;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: 100%;
+      aspect-ratio: 1;
+      border: 5px solid #e8bd59;
+      border-radius: 5px;
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    .square {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(24px, 7vw, 48px);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .light { background: #f0dfbd; color: #171717; }
+    .dark { background: #947044; color: #fff; }
+
+    .square.selected {
+      outline: 4px solid #e8bd59;
+      outline-offset: -4px;
+    }
+
+    .game-info {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 15px;
+      color: #e8bd59;
+    }
+
+    .clock {
+      background: #151923;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 22px;
+      direction: ltr;
+    }
+
+    #status {
+      color: #e8bd59;
+      margin: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="logo">♛ CHESS ONLINE</div>
+    <nav>
+      <a href="/">خانه</a>
+      <a href="/profile.html">پروفایل</a>
+    </nav>
+  </header>
+
+  <main class="hero">
+    <p class="eyebrow">مسابقه آنلاین</p>
+    <h1>صفحه <span>شطرنج</span></h1>
+
+    <div class="board-container">
+      <div class="game-info">
+        <div>
+          <div>سفید</div>
+          <div class="clock" id="whiteClock">05:00</div>
+        </div>
+        <div>
+          <div>سیاه</div>
+          <div class="clock" id="blackClock">05:00</div>
+        </div>
+      </div>
+
+      <div id="board" class="board"></div>
+      <p id="status">در حال اتصال به بازی...</p>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/game.js"></script>
+  <script>
+    const board = document.getElementById("board");
+    const statusText = document.getElementById("status");
+
+    const pieces = {
+      r: "♜", n: "♞", b: "♝", q: "♛",
+      k: "♚", p: "♟",
+      R: "♖", N: "♘", B: "♗",
+      Q: "♕", K: "♔", P: "♙"
+    };
+
+    let selected = null;
+
+    function createBoard() {
+      board.innerHTML = "";
+
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const square = document.createElement("div");
+          square.className =
+            "square " + ((row + col) % 2 === 0 ? "light" : "dark");
+
+          square.dataset.square =
+            "abcdefgh"[col] + (8 - row);
+
+          square.textContent = "";
+
+          square.addEventListener("click", () => {
+            if (!selected) {
+              selected = square;
+              square.classList.add("selected");
+            } else {
+              const from = selected.dataset.square;
+              const to = square.dataset.square;
+
+              selected.classList.remove("selected");
+              selected = null;
+
+              sendMove(from, to);
+            }
+          });
+
+          board.appendChild(square);
+        }
+      }
+    }
+
+    function showPosition(fen) {
+      const position = fen.split(" ")[0];
+      const rows = position.split("/");
+
+      const squares = board.querySelectorAll(".square");
+
+      let index = 0;
+
+      rows.forEach(row => {
+        for (const char of row) {
+          if (!isNaN(Number(char))) {
+            index += Number(char);
+          } else {
+            squares[index].textContent = pieces[char] || "";
+            index++;
+          }
+        }
+      });
+    }
+
+    createBoard();
+
+    const gameId = new URLSearchParams(location.search).get("game");
+
+    if (!gameId) {
+      statusText.textContent = "شناسه بازی پیدا نشد.";
+    } else {
+      joinGame(gameId);
+    }
+  </script>
+
+</body>
+</html>
